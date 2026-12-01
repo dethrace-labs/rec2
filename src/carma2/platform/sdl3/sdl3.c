@@ -39,28 +39,21 @@
 #define DR_DPRINTF(...)
 #endif
 
-#define DELTA_DOUBLE_CLICK_NS (300 * 1000 * 1000)
-
-int gDefault_spec_index;
-int gDefault_data_index;
+int gDefault_spec_index = 1;
+int gDefault_data_index = 1;
 tGraf_spec gGraf_specs[2] = {
     { 8, 1, 0, 320, 200, 0, 0, "32X20X8", "320x200 init string", 320, 320, 200, 0 },
     { 8, 1, 0, 640, 480, 0, 0, "64X48X8", "640x480 init string", 640, 640, 480, 0 },
 };
 int gNbPixelBits;
 char gPathNetworkIni[256];
-bool gPerformanceCounterInitialized;
 Uint64 g_PerformanceFrequency;
-Uint64 gPerformanceCounterFrequency_ms;
-Uint64 gPerformanceCounterFrequency_us;
+static Uint64 gTimer_start;
 SDL_Window *g_SDL_Window;
-SDL_Palette *g_SDL_Palette;
 void *gPDActionReplayBuffer;
 int gPDActionReplayBufferSize;
 int gKeyboardBufferLength;
 unsigned char gKeyboardBuffer[20];
-Uint64 last_left_button_down;
-Uint64 last_right_button_down;
 void *gHWnd;
 bool gMouseLButtonDown;
 bool gMouseRButtonDown;
@@ -69,7 +62,10 @@ float gCursorPos_LastClick_x;
 float gPD_mouse_position_y;
 float gCursorPos_LastClick_y;
 bool gCursorPos_LastClick_Valid;
-bool gWindowShown;
+static bool gFullscreen;
+static bool gVsync_wanted = true;
+bool gWindow_inactive;
+tU32 gTime_app_activated;
 char gFatalErrorMessage[512];
 bool gIsFatalError;
 int gExit_code;
@@ -92,65 +88,165 @@ const char gExtendedAsciiToNormalAscii[128] = {
     'd', '}',  'o',  'o', 'o',  'o', 'o', '/', '0', 'u', 'u', 'u', 'u', 'y', 'b', 'y',
 };
 
+/* Queues typed text as the WIN32 version queues WM_CHAR: Latin-1, no control characters */
+static void QueueText(const char* pText) {
+    char buffer[256];
+    size_t length;
+    Uint32 c;
+
+    length = SDL_strlen(pText);
+    while (length != 0) {
+        c = SDL_StepUTF8(&pText, &length);
+        if (c < 0x20 || c == 0x7f || c > 0xff) {
+            continue;
+        }
+        if (gKeyboardBufferLength >= SDL_arraysize(gKeyboardBuffer)) {
+            memmove(gKeyboardBuffer, &gKeyboardBuffer[1], SDL_arraysize(gKeyboardBuffer) - 1);
+            gKeyboardBufferLength = SDL_arraysize(gKeyboardBuffer) - 1;
+        }
+        gKeyboardBuffer[gKeyboardBufferLength] = (unsigned char)c;
+        gKeyboardBufferLength++;
+        strncpy(buffer, (char*)gKeyboardBuffer, gKeyboardBufferLength);
+        buffer[gKeyboardBufferLength] = '\0';
+        DR_DPRINTF("KEY PRESSED, BUFFER NOW IS: '%s'", buffer);
+    }
+}
+
+bool SDL3GetFullscreen(void) {
+
+    if (g_SDL_Window != NULL) {
+        return (SDL_GetWindowFlags(g_SDL_Window) & SDL_WINDOW_FULLSCREEN) != 0;
+    }
+    return gFullscreen;
+}
+
+/* Desktop fullscreen; before the screen is allocated this only picks the starting mode */
+void SDL3SetFullscreen(bool pFullscreen) {
+
+    gFullscreen = pFullscreen;
+    if (g_SDL_Window != NULL && gScreen != NULL) {
+        SDL_SetWindowFullscreen(g_SDL_Window, pFullscreen);
+    }
+}
+
+bool SDL3GetVsyncWanted(void) {
+    return gVsync_wanted;
+}
+
+/* Adaptive vsync when the driver has it, plain vsync otherwise; applied to the current GL context */
+void SDL3SetVsync(bool pEnabled) {
+
+    gVsync_wanted = pEnabled;
+    if (SDL_GL_GetCurrentContext() == NULL) {
+        return;
+    }
+    if (!pEnabled) {
+        SDL_GL_SetSwapInterval(0);
+    } else if (!SDL_GL_SetSwapInterval(-1)) {
+        SDL_GL_SetSwapInterval(1);
+    }
+}
+
+/* The largest 4:3 area of a pWidth x pHeight window, centred: glrend letterboxes the screen into it */
+static void SDL3GetPresentationRect(int pWidth, int pHeight, float* pX, float* pY, float* pView_width, float* pView_height) {
+
+    if (pWidth * 3 > pHeight * 4) {
+        *pView_height = (float)pHeight;
+        *pView_width = pHeight * 4 / 3.0f;
+    } else {
+        *pView_width = (float)pWidth;
+        *pView_height = pWidth * 3 / 4.0f;
+    }
+    *pX = (pWidth - *pView_width) / 2.0f;
+    *pY = (pHeight - *pView_height) / 2.0f;
+}
+
+/* Maps a window position to the 640x480 screen */
+static void SDL3WindowToScreen(float pX, float pY, float* pScreen_x, float* pScreen_y) {
+    int window_width;
+    int window_height;
+    int pixel_width;
+    int pixel_height;
+    int screen_width;
+    int screen_height;
+    float x;
+    float y;
+    float view_x;
+    float view_y;
+    float view_width;
+    float view_height;
+
+    if (gScreen != NULL) {
+        screen_width = gScreen->width;
+        screen_height = gScreen->height;
+    } else {
+        screen_width = 640;
+        screen_height = 480;
+    }
+    if (!SDL_GetWindowSize(g_SDL_Window, &window_width, &window_height)
+        || !SDL_GetWindowSizeInPixels(g_SDL_Window, &pixel_width, &pixel_height)
+        || window_width <= 0 || window_height <= 0 || pixel_width <= 0 || pixel_height <= 0) {
+        *pScreen_x = pX;
+        *pScreen_y = pY;
+        return;
+    }
+    x = pX * pixel_width / window_width;
+    y = pY * pixel_height / window_height;
+    SDL3GetPresentationRect(pixel_width, pixel_height, &view_x, &view_y, &view_width, &view_height);
+    x = (x - view_x) * screen_width / view_width;
+    y = (y - view_y) * screen_height / view_height;
+    *pScreen_x = SDL_clamp(x, 0.0f, (float)(screen_width - 1));
+    *pScreen_y = SDL_clamp(y, 0.0f, (float)(screen_height - 1));
+}
+
+bool gFullscreen_return_held;
+
 void SDL3ServiceMessages(void) {
     SDL_Event event;
 
     while (SDL_PollEvent(&event)) {
         if (event.type == SDL_EVENT_MOUSE_MOTION) {
-            gPD_mouse_position_x = event.motion.x;
-            gPD_mouse_position_y = event.motion.y;
+            SDL3WindowToScreen(event.motion.x, event.motion.y, &gPD_mouse_position_x, &gPD_mouse_position_y);
+        } else if (event.type == SDL_EVENT_KEY_DOWN && event.key.scancode == SDL_SCANCODE_RETURN
+                   && (event.key.mod & SDL_KMOD_ALT) && !event.key.repeat) {
+            SDL3SetFullscreen(!SDL3GetFullscreen());
+            gFullscreen_return_held = true;
         } else if (event.type == SDL_EVENT_QUIT) {
-            SDL_DestroyWindow(g_SDL_Window);
-            g_SDL_Window = NULL;
-            gHWnd = NULL;
-            PDShutdownSystem();
-            abort();
-        } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_UP) {
-            bool doubleclicked = false;
-            switch (event.button.button) {
-            case 1:
-                if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
-                    gMouseLButtonDown = true;
-                    if (last_left_button_down - event.button.timestamp < DELTA_DOUBLE_CLICK_NS) {
-                        doubleclicked = true;
-                    }
-                    last_left_button_down = event.button.timestamp;
-                } else {
-                    gMouseLButtonDown = false;
-                }
-                break;
-            case 3:
-                if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
-                    gMouseRButtonDown = true;
-                    if (last_right_button_down - event.button.timestamp < DELTA_DOUBLE_CLICK_NS) {
-                        doubleclicked = true;
-                    }
-                    last_right_button_down = event.button.timestamp;
-                } else {
-                    gMouseRButtonDown = false;
-                }
-                break;
+            if (gBr_initialized) {
+                DRBrEnd();
             }
-            if (doubleclicked) {
-                gPD_mouse_position_x = gCursorPos_LastClick_x = event.button.x;
-                gPD_mouse_position_y = gCursorPos_LastClick_y = event.button.y;
+            PDShutdownSystem();
+        } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_UP) {
+            bool pressed = event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && !gWindow_inactive;
+
+            if (event.button.button == SDL_BUTTON_LEFT) {
+                gMouseLButtonDown = pressed;
+            } else if (event.button.button == SDL_BUTTON_RIGHT) {
+                gMouseRButtonDown = pressed;
+            }
+            if (pressed && event.button.clicks == 2
+                && (event.button.button == SDL_BUTTON_LEFT || event.button.button == SDL_BUTTON_RIGHT)) {
+                SDL3WindowToScreen(event.button.x, event.button.y, &gCursorPos_LastClick_x, &gCursorPos_LastClick_y);
+                gPD_mouse_position_x = gCursorPos_LastClick_x;
+                gPD_mouse_position_y = gCursorPos_LastClick_y;
                 gCursorPos_LastClick_Valid = true;
             }
-        } else if (event.type == SDL_EVENT_KEY_DOWN) {
-            if (0x1f < event.key.key  && event.key.key != 0x7f) {
-                char buffer[256];
-                if (gKeyboardBufferLength >= SDL_arraysize(gKeyboardBuffer)) {
-                    memmove(gKeyboardBuffer, &gKeyboardBuffer[1], SDL_arraysize(gKeyboardBuffer) - 1);
-                    gKeyboardBufferLength = SDL_arraysize(gKeyboardBuffer) - 1;
-                }
-                gKeyboardBuffer[gKeyboardBufferLength] = event.key.key;
-                gKeyboardBufferLength++;
-                strncpy(buffer, (char*)gKeyboardBuffer, gKeyboardBufferLength);
-                buffer[gKeyboardBufferLength] = '\0';
-                DR_DPRINTF("KEY PRESSED, BUFFER NOW IS: '%s'", buffer);
+        } else if (event.type == SDL_EVENT_TEXT_INPUT) {
+            QueueText(event.text.text);
+        } else if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST || event.type == SDL_EVENT_WINDOW_MINIMIZED
+                   || event.type == SDL_EVENT_WINDOW_HIDDEN) {
+            dr_dprintf("Deactivating app");
+            gWindow_inactive = true;
+            gMouseLButtonDown = false;
+            gMouseRButtonDown = false;
+        } else if (event.type == SDL_EVENT_WINDOW_FOCUS_GAINED || event.type == SDL_EVENT_WINDOW_RESTORED
+                   || event.type == SDL_EVENT_WINDOW_SHOWN) {
+            if (gWindow_inactive && (SDL_GetWindowFlags(g_SDL_Window) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_HIDDEN | SDL_WINDOW_INPUT_FOCUS)) == SDL_WINDOW_INPUT_FOCUS) {
+                dr_dprintf("Activating app");
+                gWindow_inactive = false;
+                /* As WIN32: the keys are ignored for a second after the window is activated */
+                gTime_app_activated = PDGetTotalTime();
             }
-        } else if (event.type == SDL_EVENT_WINDOW_HIDDEN || event.type == SDL_EVENT_WINDOW_SHOWN) {
-            gWindowShown = event.type == SDL_EVENT_WINDOW_SHOWN;
         } else {
             SDL3HandleGamepadEvent(&event);
         }
@@ -182,8 +278,15 @@ void PDSetFileVariables(void) {
 }
 
 void PDBuildAppPath(char* pThe_path) {
-    char *curdir = SDL_GetCurrentDirectory();
-    SDL_snprintf(pThe_path, 256, "%s/", curdir);
+    char* curdir;
+
+    /* SDL_GetCurrentDirectory ends with a path separator */
+    curdir = SDL_GetCurrentDirectory();
+    if (curdir != NULL) {
+        SDL_strlcpy(pThe_path, curdir, 256);
+    } else {
+        SDL_strlcpy(pThe_path, "./", 256);
+    }
     SDL_free(curdir);
     dr_dprintf("Application path '%s'", pThe_path);
 }
@@ -215,7 +318,7 @@ void PDNonFatalError(const char *pThe_str) {
 }
 
 int PDIsWindowInactive(void) {
-    return !gWindowShown;
+    return gWindow_inactive;
 }
 
 char PDConvertToASCIILessThan128(char pChar) {
@@ -236,7 +339,7 @@ int PDGetKeyboardCharacter(void) {
     }
     key = gKeyboardBuffer[0];
     if (gKeyboardBufferLength > 1) {
-        SDL_memmove(&gKeyboardBuffer[1], &gKeyboardBuffer[0], gKeyboardBufferLength - 1);
+        SDL_memmove(&gKeyboardBuffer[0], &gKeyboardBuffer[1], gKeyboardBufferLength - 1);
     }
     gKeyboardBufferLength -= 1;
     dr_dprintf("KEY RETURNED %d", key);
@@ -266,10 +369,6 @@ C2_NORETURN void PDShutdownSystem(void) {
             dr_dprintf("Resizing main window...");
             SDL_SetWindowFullscreen(g_SDL_Window, false);
         }
-        dr_dprintf("Servicing messages...");
-        SDL3ServiceMessages();
-        dr_dprintf("Sending WM_SHOWWINDOW broadcast message...");
-        SDL_ShowWindow(g_SDL_Window);
         if (gIsFatalError) {
             dr_dprintf("Displaying fatal error...");
             SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Carmageddon Fatal error", gFatalErrorMessage, g_SDL_Window);
@@ -289,9 +388,15 @@ C2_NORETURN void PDShutdownSystem(void) {
 }
 
 void PDLockRealBackScreen(void) {
+    if (gBack_screen != NULL) {
+        BrPixelmapDirectLock(gBack_screen, 1);
+    }
 }
 
 void PDUnlockRealBackScreen(void) {
+    if (gBack_screen != NULL) {
+        BrPixelmapDirectUnlock(gBack_screen);
+    }
 }
 
 int PDGetASCIIFromKey(int pKey) {
@@ -330,21 +435,9 @@ int PDDoWeLeadAnAustereExistance(void) {
 }
 
 void PDSetPaletteEntries(br_pixelmap *pPalette, int pFirst_colour, int pCount) {
-    int i;
-    SDL_Color colours[256];
-    tU32* pixels = pPalette->pixels;
+    br_colour *colours = pPalette->pixels;
 
-    for (i = 0; i < pCount; i++) {
-        tU32 c;
-
-        c = pixels[pFirst_colour + i];
-        colours[i].a = 0;
-        colours[i].r = c >> 16;
-        colours[i].g = c >> 8;
-        colours[i].b = c >> 0;
-    }
-    SDL_SetPaletteColors(g_SDL_Palette, colours, pFirst_colour, pCount);
-    BrPixelmapDoubleBuffer(gScreen, gBack_screen);
+    BrPixelmapPaletteEntrySetMany(gScreen, pFirst_colour, pCount, colours + pFirst_colour);
 }
 
 void PDSetPalette(br_pixelmap *pixelmap) {
@@ -361,31 +454,25 @@ void PDScreenBufferSwap(int pRendering_area_only) {
 }
 
 void PDInitTimer(void) {
-    gPerformanceCounterInitialized = false;
-    g_PerformanceFrequency = SDL_GetPerformanceFrequency();
-    gPerformanceCounterFrequency_ms = g_PerformanceFrequency / 1000;
-    gPerformanceCounterFrequency_us = g_PerformanceFrequency / 1000000;
-    gPerformanceCounterInitialized = true;
+    gTimer_start = SDL_GetTicksNS();
 }
 
 tU32 PDGetTotalTime(void) {
-    if (gPerformanceCounterInitialized) {
-        return (tU32) (SDL_GetPerformanceCounter() / g_PerformanceFrequency);
-    } return 0;
+    return (tU32)((SDL_GetTicksNS() - gTimer_start) / SDL_NS_PER_MS);
 }
 
 int PDGetMicroseconds(void) {
-    if (gPerformanceCounterInitialized) {
-        return (tU32)(SDL_GetPerformanceCounter() / gPerformanceCounterFrequency_us);
-    }
-    return 0;
+    return (int)((SDL_GetTicksNS() - gTimer_start) / SDL_NS_PER_US);
 }
 
 void PDEnterDebugger(const char *pStr) {
     dr_dprintf("PDEnterDebugger(): %s", pStr);
-    SDL_ShowCursor();
-    SDL_TriggerBreakpoint();
-    SDL_HideCursor();
+    /* The game calls this on recoverable conditions (NaN checks): only break when asked to */
+    if (SDL_getenv("REC2_DEBUG_BREAK") != NULL) {
+        SDL_ShowCursor();
+        SDL_TriggerBreakpoint();
+        SDL_HideCursor();
+    }
 }
 
 int PDFileUnlock(const char *pThe_path) {
@@ -399,13 +486,15 @@ int PDFileUnlock(const char *pThe_path) {
     return 0;
 #else
     struct stat s;
+
+    /* Nonzero on success, as SetFileAttributesA */
     if (stat(pThe_path, &s) != 0) {
-        return 1;
+        return 0;
     }
-    if (chmod(pThe_path, s.st_mode | S_IWUSR | S_IRGRP) != 0) {
-        return 1;
+    if (chmod(pThe_path, s.st_mode | S_IWUSR) != 0) {
+        return 0;
     }
-    return 0;
+    return 1;
 #endif
 }
 
@@ -416,7 +505,7 @@ int PDEnumPath(const char* path, tEnumPathCallback pCallback, void* data) {
     int i;
 
     callback_res = 0;
-    files = SDL_GlobDirectory(path, "*.*", 0, &count);
+    files = SDL_GlobDirectory(path, "*", 0, &count);
     for (i = 0; i < count; i++) {
         tPath_name found_path;
         SDL_PathInfo info;
@@ -432,7 +521,7 @@ int PDEnumPath(const char* path, tEnumPathCallback pCallback, void* data) {
             continue;
         }
         callback_res = pCallback(found_path, data);
-        if (pCallback != 0) {
+        if (callback_res != 0) {
             break;
         }
     }
@@ -453,7 +542,7 @@ void MAMSUnlock(void **pPtr) {
     if (mem == NULL) {
         FatalError(kFatalError_OOM_S, "NULL POINTER BEING FREED");
     }
-    SDL_free(mem);
+    BrMemFree(mem);
     *pPtr = NULL;
 }
 
@@ -509,7 +598,7 @@ void C2_HOOK_FASTCALL PDGetCurrentDate(char *pTimeStr) {
 
     /* FIXME: use DL_GetDateTimeLocalePreferences to get the format preference? */
 
-    SDL_snprintf(pTimeStr, 30, "%d-%d-%d", date_time.day, date_time.month, date_time.year);
+    SDL_snprintf(pTimeStr, 30, "%02d-%02d-%d", date_time.day, date_time.month, date_time.year);
 }
 
 void PDGetCurrentTime(char *pTimeStr) {
@@ -521,14 +610,14 @@ void PDGetCurrentTime(char *pTimeStr) {
 
     /* FIXME: use DL_GetDateTimeLocalePreferences to get the format preference? */
 
-    SDL_snprintf(pTimeStr, 30, "%d:%d", date_time.hour, date_time.minute);
+    SDL_snprintf(pTimeStr, 30, "%02d:%02d", date_time.hour, date_time.minute);
 }
 
 int C2_HOOK_FASTCALL PDGetMouseClickPosition(int *pX_coord, int *pY_coord) {
-    gCursorPos_LastClick_Valid = 0;
     if (!gCursorPos_LastClick_Valid) {
         return 0;
     }
+    gCursorPos_LastClick_Valid = false;
     *pX_coord = (int)gCursorPos_LastClick_x;
     *pY_coord = (int)gCursorPos_LastClick_y;
     return 1;
@@ -597,7 +686,7 @@ void PDAllocateScreenAndBack(void) {
 
     gNbPixelBits = 16;
     BrDevBeginVar(&gScreen, gRenderer,
-        BRT_WINDOW_FULLSCREEN_B, 1,
+        BRT_WINDOW_FULLSCREEN_B, gFullscreen,
         BRT_WINDOW_HANDLE_H, gHWnd,
         BRT_WIDTH_I32, 640,
         BRT_HEIGHT_I32, 480,
@@ -608,6 +697,8 @@ void PDAllocateScreenAndBack(void) {
     if (gScreen == NULL) {
         BrFailure("Unable to allocate Main Front Screen");
     }
+    /* glrend made its GL context current: apply -NOVSYNC */
+    SDL3SetVsync(gVsync_wanted);
 
     if (SDL_strcmp(gScreen->identifier, "Voodoo Graphics") == 0) {
         dr_dprintf("%s: lock seldom", gScreen->identifier);
@@ -681,8 +772,7 @@ void PDExtractFilename(char *pDest, const char *pPath) {
     tPath_name buffer;
 
     SDL_strlcpy(buffer, pPath, SDL_arraysize(buffer));
-    basename(buffer);
-    SDL_strlcpy(pDest, buffer, 256);
+    SDL_strlcpy(pDest, basename(buffer), 256);
 #endif
 }
 
@@ -697,8 +787,7 @@ void C2_HOOK_FASTCALL PDExtractDirectory(char *pDest, const char *pPath) {
     tPath_name buffer;
 
     SDL_strlcpy(buffer, pPath, SDL_arraysize(buffer));
-    dirname(buffer);
-    SDL_strlcpy(pDest, buffer, 256);
+    SDL_snprintf(pDest, 256, "%s/", dirname(buffer));
 #endif
 }
 
@@ -721,7 +810,7 @@ void PDFileDelete(const char *pPath, int pIgnore_read_only) {
         }
 #else
         struct stat s;
-        if (stat(pPath, &s) != 0) {
+        if (stat(pPath, &s) == 0) {
             if (!(s.st_mode & S_IWUSR)) {
                 chmod(pPath, s.st_mode | S_IWUSR);
             }
@@ -736,5 +825,13 @@ void PDCloseReplayFile(void) {
 
 int PDmemicmp(const char* str1, const char* str2, size_t count) {
 
-    return memcmp(str1, str2, count);
+    size_t i;
+
+    for (i = 0; i < count; i++) {
+        int difference = SDL_tolower((unsigned char)str1[i]) - SDL_tolower((unsigned char)str2[i]);
+        if (difference != 0) {
+            return difference;
+        }
+    }
+    return 0;
 }
