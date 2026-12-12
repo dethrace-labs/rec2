@@ -14,14 +14,17 @@
 #include "09-funks.h"
 #include "18-graphics2.h"
 #include "23-piping.h"
+#include "27-powerup.h"
 #include "30-opponent.h"
 #include "41-utility.h"
 #include "49-physics.h"
 #include "51-smash.h"
 #include "53-controls.h"
+#include "58-crush2.h"
 #include "60-phil.h"
 #include "69-sound.h"
 #include "globvars.h"
+#include "globvrkm.h"
 #include "globvrpb.h"
 
 #include "platform.h"
@@ -157,6 +160,11 @@ int gCount_net_crush_detach_list;
 // GLOBAL: CARMA2_SW 0x00675fa8
 // GLOBAL: CARMA2_CHEAT 0x006830e8
 int gCount_net_crush_semi_detach_bit_list;
+
+// GLOBAL: CARMA2_HW 0x0067b83c
+// GLOBAL: CARMA2_SW 0x00675fac
+// GLOBAL: CARMA2_CHEAT 0x006830ec
+tU16 gBend_counter; /* FIXME: unknown name and purpose, BendActor resets it before bending the models */
 
 // GLOBAL: CARMA2_HW 0x0067bd60
 // GLOBAL: CARMA2_SW 0x006764d0
@@ -1549,7 +1557,34 @@ void C2_HOOK_FASTCALL SetFlappage(br_actor* pActor, tCar_spec* pCar, int pFlags,
 
 // SetUpSemiDetachedBitJoint
 
-// BitIsInBentPartOfCar
+inline int C2_HOOK_FASTCALL BitIsInBentPartOfCar(br_actor* pActor, br_scalar pBend_z, br_scalar pPivot_z) {
+    tUser_crush_data* user;
+    br_model* model;
+    br_scalar delta;
+
+    user = pActor->user;
+    if (user == NULL) {
+        return 1;
+    }
+    model = user->models[0];
+    if (model == NULL) {
+        return 1;
+    }
+    delta = (pBend_z - pPivot_z) * 0.4f;
+    if (delta < 0.0f) {
+        if (model->bounds.min.v[2] < pPivot_z + delta) {
+            return 1;
+        } else {
+            return 0;
+        }
+    } else {
+        if (model->bounds.max.v[2] > pPivot_z + delta) {
+            return 1;
+        } else {
+            return 0;
+        }
+    }
+}
 
 // SetUpFlapJoint
 
@@ -1707,7 +1742,26 @@ void C2_HOOK_FASTCALL SendSemiDetachBit(tCar_spec* pCar, br_actor* pActor, float
     }
 }
 
-// SendDetachBit
+inline void C2_HOOK_FASTCALL SendDetachBit(tCar_spec* pCar, br_actor* pActor) {
+    tNet_message* message;
+    tUser_crush_data* user;
+    br_vector3 p1;
+    br_vector3 p2;
+    br_vector3 p3;
+    br_bounds3 bounds;
+
+    message = NetBuildGuaranteedMessage(eNet_message_chunk_type_detach_bit, 0);
+    message->contents.detach_bit.player = NetPlayerFromCar(pCar)->ID;
+    user = pActor->user;
+    message->contents.detach_bit.id = user->crush_data->id;
+    message->contents.detach_bit.time = gPHIL_last_physics_tick + 120;
+    if (GetSDBJointPosAndBounds(&p1, &p2, &p3, &bounds, pActor)) {
+        return;
+    }
+    CompressVector3(&message->contents.detach_bit.bounds_min, &bounds.min, -10.0f, 10.0f);
+    CompressVector3(&message->contents.detach_bit.bounds_max, &bounds.max, -10.0f, 10.0f);
+    NetGuaranteedSendMessageToEverybody(gCurrent_net_game, message, NULL);
+}
 
 // FUNCTION: CARMA2_HW 0x0042da20
 // FUNCTION: CARMA2_SW 0x0042da90
@@ -1772,7 +1826,71 @@ tPhysics_object* C2_HOOK_FASTCALL DetachBit(tCar_spec* pCar, br_actor* pActor, b
 #pragma auto_inline(on)
 #endif
 
-// DoDetaching
+// FUNCTION: CARMA2_HW 0x00436ad0
+// FUNCTION: CARMA2_SW 0x00436b00
+// FUNCTION: CARMA2_CHEAT 0x00436cd0
+void C2_HOOK_FASTCALL DoDetaching(void) {
+    int i;
+    int j;
+    int new_count;
+    int keep;
+    int synced;
+
+    if (gNet_mode != eNet_mode_none && gNet_mode != eNet_mode_host) {
+        return;
+    }
+    for (i = 0, new_count = 0; i < gCount_crush_detach_list; i++) {
+        keep = 1;
+        if (gCrush_detach_list[i].time <= gPHIL_last_physics_tick) {
+            keep = 0;
+            if (gCrush_detach_list[i].car->car_crush_spec->field_0x144
+                && BitIsInBentPartOfCar(gCrush_detach_list[i].actor,
+                    gCrush_detach_list[i].car->car_crush_spec->field_0x154.field_0x20,
+                    gCrush_detach_list[i].car->car_crush_spec->field_0x154.field_0x24.v[2])) {
+                continue;
+            }
+            if (gCrush_detach_list[i].car->car_crush_spec->field_0x4b8) {
+                continue;
+            }
+            if (gNet_mode != eNet_mode_none) {
+                if (gCrush_detach_list[i].field_0x10) {
+                    synced = 0;
+                    for (j = 0; j < gCount_net_crush_detach_list; j++) {
+                        if (gNet_crush_detach_list[j].actor == gCrush_detach_list[i].actor) {
+                            synced = 1;
+                            break;
+                        }
+                    }
+                    if (!synced) {
+                        SendDetachBit(gCrush_detach_list[i].car, gCrush_detach_list[i].actor);
+                    }
+                } else {
+                    synced = 0;
+                    for (j = 0; j < gCount_net_crush_semi_detach_bit_list; j++) {
+                        if (gNet_crush_semi_detach_bit_list[j].actor == gCrush_detach_list[i].actor) {
+                            synced = 1;
+                            break;
+                        }
+                    }
+                    if (!synced) {
+                        SendSemiDetachBit(gCrush_detach_list[i].car, gCrush_detach_list[i].actor, gCrush_detach_list[i].field_0x8, NULL);
+                    }
+                }
+            } else if (gCrush_detach_list[i].field_0x10) {
+                DetachBit(gCrush_detach_list[i].car, gCrush_detach_list[i].actor, NULL);
+            } else {
+                SemiDetachBit(gCrush_detach_list[i].car, gCrush_detach_list[i].actor, gCrush_detach_list[i].field_0x8, &keep, NULL, NULL, NULL, NULL);
+            }
+        }
+        if (keep) {
+            if (new_count != i) {
+                gCrush_detach_list[new_count] = gCrush_detach_list[i];
+            }
+            new_count++;
+        }
+    }
+    gCount_crush_detach_list = new_count;
+}
 
 // FlapBit
 
@@ -2191,7 +2309,16 @@ inline void C2_HOOK_FASTCALL SwapCarShapes(tCar_spec* pCar, tPhysics_shape* pSha
     pCar->collision_info->bb2.min.v[1] = GetCarOverallBoundsMinY(pCar);
 }
 
-// IsAWheelOrPivotActor
+inline int C2_HOOK_FASTCALL IsAWheelOrPivotActor(br_actor* pActor, tCar_spec* pCar) {
+    int i;
+
+    for (i = 0; i < (int)REC2_ASIZE(pCar->wheel_actors); i++) {
+        if (pActor == pCar->pivot_actors[i] || pActor == pCar->wheel_actors[i]) {
+            return 1;
+        }
+    }
+    return 0;
+}
 
 // FUNCTION: CARMA2_HW 0x0042deb0
 // FUNCTION: CARMA2_SW 0x0042df20
@@ -2543,11 +2670,67 @@ void C2_HOOK_FASTCALL BendCollisionShape(tCar_crush_shape_info* pShape, const tB
     }
 }
 
-// BendCollisionShapes
+inline void C2_HOOK_FASTCALL BendCollisionShapes(tCar_spec* pCar, const tBend_point_context* pContext) {
+    int i;
 
-// BendModel
+    if (pCar->car_crush_spec->expand_bounding_box) {
+        SwapShapesIfPossible(pCar);
+    }
+    for (i = 0; i < pCar->car_crush_spec->count_shapes; i++) {
+        BendCollisionShape(&pCar->car_crush_spec->field_0x4[i], pContext);
+    }
+    BrVector3Copy(&pCar->car_crush_spec->field_0x264, &pCar->collision_info->cmpos);
+    BrVector3Copy(&pCar->car_crush_spec->field_0x10, &pCar->collision_info->cmpos);
+    BendPoint(&pCar->car_crush_spec->field_0x10, pContext);
+    pCar->car_crush_spec->expand_bounding_box = 0xb;
+    SwapShapesIfPossible(pCar);
+}
 
-// BendModels
+#ifdef REC2_MATCHING
+#pragma auto_inline(off)
+#endif
+
+// STUB: CARMA2_HW 0x00435960
+// STUB: CARMA2_SW 0x00435990
+// STUB: CARMA2_CHEAT 0x00435b50
+void C2_HOOK_FASTCALL BendModel(br_model* pModel, br_vector3* pTranslation, tBend_point_context* pContext, br_actor* pActor) {
+    NOT_IMPLEMENTED();
+}
+
+#ifdef REC2_MATCHING
+#pragma auto_inline(on)
+#endif
+
+// FUNCTION: CARMA2_HW 0x004358a0
+// FUNCTION: CARMA2_SW 0x004358d0
+// FUNCTION: CARMA2_CHEAT 0x00435a90
+intptr_t C2_HOOK_FASTCALL BendModels(br_actor* pActor, br_vector3* pTranslation, void* pContext) {
+    tBend_point_context* context;
+    tUser_crush_data* user_crush;
+    int i;
+
+    context = pContext;
+    user_crush = pActor->user;
+    if (user_crush == NULL) {
+        return 0;
+    }
+    if (IsAWheelOrPivotActor(pActor, context->car)) {
+        return 0;
+    }
+    if (user_crush->groove != NULL) {
+        PipeSingleGrooveOnOff(0, pActor, 3);
+        DisableGroovidelic(pActor, 3);
+        PipeSingleTransformType(pActor, BR_TRANSFORM_TRANSLATION);
+        pActor->t.type = BR_TRANSFORM_TRANSLATION;
+    }
+    if (user_crush->crush_data != NULL) {
+        for (i = 0; i < context->car->count_detail_levels; i++) {
+            BendModel(user_crush->models[i], pTranslation, context, pActor);
+        }
+        user_crush->crush_data->field_0x2c = 1;
+    }
+    return 0;
+}
 
 inline br_scalar C2_HOOK_FASTCALL BrAngleToSignedDegree(br_angle pAngle) {
     br_scalar degrees;
@@ -2601,24 +2784,264 @@ void C2_HOOK_FASTCALL BendWheels(tCar_spec* pCar, const tBend_point_context* pCo
     }
     SetCarSuspGiveAndHeight(pCar, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f);
     if (pContext->field_0x34->field_0x20 == pCar->car_crush_spec->bend_z_min) {
-        pCar->field_0x1260 = BrAngleToSignedDegree(pContext->field_0x34->field_0x3e) * 0.03f;
+        pCar->field_0x1260 = BrAngleToSignedDegree(pContext->field_0x34->field_0x3c[1]) * 0.03f;
     }
     CalcGraphicalWheelStuff(pCar);
 }
 
-// BendActor
+// FUNCTION: CARMA2_HW 0x00435550
+// FUNCTION: CARMA2_SW 0x00435580
+// FUNCTION: CARMA2_CHEAT 0x00435740
+void C2_HOOK_FASTCALL BendActor(tCar_spec* pCar, br_actor* pActor, br_angle pAngle_x, br_angle pAngle_y, br_angle pAngle_z, const br_vector3* pPivot, br_scalar pZ, tBend_point_spec* pSpec) {
+    tBend_point_context context;
+    br_vector3 tv;
+    int flag;
 
-// BendOtherThings
+    context.field_0x34 = pSpec;
+    BrMatrix34Translate(&context.field_0x4, -pPivot->v[0], -pPivot->v[1], -pPivot->v[2]);
+    if (pAngle_y != 0) {
+        BrMatrix34PostRotateY(&context.field_0x4, pAngle_y);
+    }
+    if (pAngle_x != 0) {
+        BrMatrix34PostRotateX(&context.field_0x4, pAngle_x);
+    }
+    if (pAngle_z != 0) {
+        BrMatrix34PostRotateZ(&context.field_0x4, pAngle_z);
+    }
+    BrMatrix34PostTranslate(&context.field_0x4, pPivot->v[0], pPivot->v[1], pPivot->v[2]);
+    BrActorToBounds(&pSpec->bounds, pActor);
+    BrVector3Set(&pSpec->field_0x44, pSpec->bounds.max.v[0], pSpec->bounds.max.v[1], pPivot->v[2]);
+    BrVector3Set(&pSpec->field_0x50, pSpec->bounds.max.v[0], pSpec->bounds.min.v[1], pPivot->v[2]);
+    BrVector3Set(&pSpec->field_0x5c, pSpec->bounds.min.v[0], pSpec->bounds.max.v[1], pPivot->v[2]);
+    BrVector3Set(&pSpec->field_0x68, pSpec->bounds.min.v[0], pSpec->bounds.min.v[1], pPivot->v[2]);
+    BrVector3Set(&pSpec->field_0x24, pSpec->bounds.min.v[0], pSpec->bounds.min.v[1], pZ);
+    BrVector3Sub(&pSpec->field_0x30, &pSpec->field_0x44, &pSpec->field_0x24);
+    BrMatrix34ApplyP(&tv, &pSpec->field_0x44, &context.field_0x4);
+    BrVector3Sub(&pSpec->field_0x44, &tv, &pSpec->field_0x44);
+    BrMatrix34ApplyP(&tv, &pSpec->field_0x50, &context.field_0x4);
+    BrVector3Sub(&pSpec->field_0x50, &tv, &pSpec->field_0x50);
+    BrMatrix34ApplyP(&tv, &pSpec->field_0x5c, &context.field_0x4);
+    BrVector3Sub(&pSpec->field_0x5c, &tv, &pSpec->field_0x5c);
+    BrMatrix34ApplyP(&tv, &pSpec->field_0x68, &context.field_0x4);
+    BrVector3Sub(&pSpec->field_0x68, &tv, &pSpec->field_0x68);
+    BrVector3Sub(&pSpec->field_0x44, &pSpec->field_0x44, &pSpec->field_0x50);
+    BrVector3Sub(&pSpec->field_0x44, &pSpec->field_0x44, &pSpec->field_0x5c);
+    BrVector3Accumulate(&pSpec->field_0x44, &pSpec->field_0x68);
+    BrVector3Sub(&pSpec->field_0x50, &pSpec->field_0x50, &pSpec->field_0x68);
+    BrVector3Sub(&pSpec->field_0x5c, &pSpec->field_0x5c, &pSpec->field_0x68);
+    if (pPivot->v[2] < pZ) {
+        flag = 1;
+    } else {
+        flag = 0;
+    }
+    pSpec->field_0x74 = flag;
+    pSpec->field_0x18 = pPivot->v[0];
+    pSpec->field_0x1c = pPivot->v[1];
+    pSpec->field_0x20 = pPivot->v[2];
+    context.car = pCar;
+    gBend_counter = 0;
+    ARStartPipingSession(ePipe_chunk_model_mash);
+    DRActorEnumRecurseWithTranslation(pActor, NULL, BendModels, &context);
+    AREndPipingSession();
+    pSpec->field_0x3c[0] = pAngle_x;
+    pSpec->field_0x3c[1] = pAngle_y;
+    pSpec->field_0x3c[2] = pAngle_z;
+}
 
-// ReAttachOrFullyDetachDifficultBits
+inline void C2_HOOK_FASTCALL BendOtherThings(tCar_spec* pCar, tBend_point_spec* pSpec) {
+    tBend_point_context context;
 
-// BendCar
+    context.car = pCar;
+    context.field_0x34 = pSpec;
+    BrMatrix34Translate(&context.field_0x4, -pSpec->field_0x18, -pSpec->field_0x1c, -pSpec->field_0x20);
+    if (pSpec->field_0x3c[1] != 0) {
+        BrMatrix34PostRotateY(&context.field_0x4, pSpec->field_0x3c[1]);
+    }
+    if (pSpec->field_0x3c[0] != 0) {
+        BrMatrix34PostRotateX(&context.field_0x4, pSpec->field_0x3c[0]);
+    }
+    if (pSpec->field_0x3c[2] != 0) {
+        BrMatrix34PostRotateZ(&context.field_0x4, pSpec->field_0x3c[2]);
+    }
+    BrMatrix34PostTranslate(&context.field_0x4, pSpec->field_0x18, pSpec->field_0x1c, pSpec->field_0x20);
+    LoseDodgyPowerups(pCar);
+    BendCollisionShapes(pCar, &context);
+    BendWheels(pCar, &context);
+}
 
-// QuantizeAngle
+inline void C2_HOOK_FASTCALL ReAttachOrFullyDetachDifficultBits(tCar_spec* pCar, br_scalar pBend_z, br_scalar pPivot_z) {
+    tCar_crush_spec* crush_spec;
+    int i;
 
-// BendCarOneForce
+    crush_spec = pCar->car_crush_spec;
+    for (i = 0; i < crush_spec->field_0x270; i++) {
+        if (BitIsInBentPartOfCar(crush_spec->field_0x274[i].field_0x0, pBend_z, pPivot_z)) {
+            if (BitObjectIsSufficientlyOutsideCarObjectToDetach(crush_spec->field_0x274[i].field_0x8)) {
+                FullyDetachBit(pCar, crush_spec->field_0x274[i].field_0x8);
+            } else {
+                ReAttachBit(pCar, crush_spec->field_0x274[i].field_0x4, crush_spec->field_0x274[i].field_0x0, crush_spec->field_0x274[i].field_0x8);
+            }
+        }
+    }
+    MungeDetachLists(crush_spec);
+}
 
-// DoBending
+#ifdef REC2_MATCHING
+#pragma auto_inline(off)
+#endif
+
+// FUNCTION: CARMA2_HW 0x00433c70
+// FUNCTION: CARMA2_SW 0x00433ca0
+// FUNCTION: CARMA2_CHEAT 0x00433e50
+void C2_HOOK_FASTCALL BendCar(tCar_spec* pCar, br_angle pAngle_x, br_angle pAngle_y, br_angle pAngle_z, const br_vector3* pPivot, br_scalar pZ, int pArg7) {
+    br_bounds3* bounds;
+    br_vector3 margin;
+
+    if (pCar->car_crush_spec == NULL || pCar->invulnerable_no_crushage || pCar->car_crush_spec->field_0x144) {
+        return;
+    }
+    ReAttachOrFullyDetachDifficultBits(pCar, pPivot->v[2], pZ);
+    BendActor(pCar, pCar->car_master_actor, pAngle_x, pAngle_y, pAngle_z, pPivot, pZ, &pCar->car_crush_spec->field_0x154);
+    BendOtherThings(pCar, &pCar->car_crush_spec->field_0x154);
+    SmashEverything(pCar);
+    if (pArg7) {
+        ChristmasLights(pCar, gMin_bend_damage, gMax_bend_damage);
+    }
+    pCar->use_shell_model = 0;
+    bounds = &pCar->collision_info->bb1;
+    BrVector3Sub(&margin, &bounds->max, &bounds->min);
+    BrVector3Scale(&margin, &margin, 0.15f);
+    BrVector3Add(&pCar->car_crush_spec->field_0x11c.min, &bounds->min, &margin);
+    BrVector3Sub(&pCar->car_crush_spec->field_0x11c.max, &bounds->max, &margin);
+    pCar->car_crush_spec->field_0x1d0 = pCar->car_crush_spec->field_0x2b0;
+    pCar->car_crush_spec->field_0x144 = 1;
+    CrashEarnings(pCar, NULL);
+}
+
+#ifdef REC2_MATCHING
+#pragma auto_inline(on)
+#endif
+
+inline br_angle C2_HOOK_FASTCALL QuantizeAngle(br_angle pAngle, br_angle pMin, br_angle pMax, br_angle pStep) {
+
+    if (pAngle < BR_ANGLE_DEG(180) && pAngle > pMax) {
+        return pMax;
+    }
+    if (pAngle > BR_ANGLE_DEG(180) && pAngle < pMin) {
+        return pMin;
+    }
+    return pAngle / pStep * pStep;
+}
+
+inline int C2_HOOK_FASTCALL BendCarOneForce(tCar_spec* pCar, tCar_crush* pCar_crush) {
+    tPhysics_object* object;
+    br_vector3 bend_v;
+    br_scalar z;
+    br_scalar force;
+    br_angle angle_x;
+    br_angle angle_y;
+    br_angle quantized_x;
+    br_angle quantized_y;
+    int bend_max;
+
+    object = pCar->collision_info;
+    BrVector3Set(&bend_v, 0.0f, 0.0f, 0.0f);
+    if (pCar_crush->field_0x34.v[2] > pCar->car_crush_spec->bend_z_max) {
+        bend_max = 1;
+        z = object->bb1.min.v[2];
+        bend_v.v[2] = pCar->car_crush_spec->bend_z_max;
+    } else if (pCar_crush->field_0x34.v[2] < pCar->car_crush_spec->bend_z_min) {
+        bend_max = 0;
+        z = object->bb1.max.v[2];
+        bend_v.v[2] = pCar->car_crush_spec->bend_z_min;
+    } else {
+        return 0;
+    }
+    angle_x = 0;
+    angle_y = 0;
+    if ((br_scalar)fabs(pCar_crush->field_0x44.v[2]) > 0.707107f) {
+        force = pCar_crush->field_0x40 * (br_scalar)fabs(pCar_crush->field_0x44.v[2]);
+        srand(pCar_crush->field_0x50);
+        if (PercentageChance(50)) {
+            bend_v.v[1] = object->bb1.max.v[1];
+            if (bend_max) {
+                angle_x = BrRadianToAngle(atan2(force, gMin_bend_force));
+            } else {
+                angle_x = BrRadianToAngle(atan2(-force, gMin_bend_force));
+            }
+        } else {
+            bend_v.v[1] = object->bb1.min.v[1];
+            if (bend_max) {
+                angle_x = BrRadianToAngle(atan2(-force, gMin_bend_force));
+            } else {
+                angle_x = BrRadianToAngle(atan2(force, gMin_bend_force));
+            }
+        }
+    } else if ((br_scalar)fabs(pCar_crush->field_0x44.v[0]) > 0.707107f) {
+        force = (br_scalar)fabs(pCar_crush->field_0x44.v[0]) * pCar_crush->field_0x40;
+        if (pCar_crush->field_0x44.v[0] < 0.0f) {
+            bend_v.v[0] = object->bb1.max.v[0];
+            if (bend_max) {
+                angle_y = BrRadianToAngle(atan2(-force, gMin_bend_force));
+            } else {
+                angle_y = BrRadianToAngle(atan2(force, gMin_bend_force));
+            }
+        } else {
+            bend_v.v[0] = object->bb1.min.v[0];
+            if (bend_max) {
+                angle_y = BrRadianToAngle(atan2(force, gMin_bend_force));
+            } else {
+                angle_y = BrRadianToAngle(atan2(-force, gMin_bend_force));
+            }
+        }
+    } else {
+        force = (br_scalar)fabs(pCar_crush->field_0x44.v[1]) * pCar_crush->field_0x40;
+        if (pCar_crush->field_0x44.v[1] < 0.0f) {
+            bend_v.v[1] = object->bb1.max.v[1];
+            if (bend_max) {
+                angle_x = BrRadianToAngle(atan2(force, gMin_bend_force));
+            } else {
+                angle_x = BrRadianToAngle(atan2(-force, gMin_bend_force));
+            }
+        } else {
+            bend_v.v[1] = object->bb1.min.v[1];
+            if (bend_max) {
+                angle_x = BrRadianToAngle(atan2(-force, gMin_bend_force));
+            } else {
+                angle_x = BrRadianToAngle(atan2(force, gMin_bend_force));
+            }
+        }
+    }
+    quantized_x = QuantizeAngle(angle_x, 0xce3c, 0x31c4, 0xe38);
+    quantized_y = QuantizeAngle(angle_y, 0xdc74, 0x238c, 0xe38);
+    BendCar(pCar, quantized_x, quantized_y, 0, &bend_v, z, 1);
+    DRS3StartSound3D(gCar_outlet, eSoundId_BendCar,
+        &pCar->collision_info->actor->t.t.translate.t, &gZero_v__car,
+        1, 255, IRandomBetween(S3_FIXED_INT(0.875f), S3_FIXED_INT(1.125f)), S3_FIXED_INT(1));
+    return 1;
+}
+
+// FUNCTION: CARMA2_HW 0x00438a90
+// FUNCTION: CARMA2_SW 0x00438ac0
+// FUNCTION: CARMA2_CHEAT 0x00438ca0
+void C2_HOOK_FASTCALL DoBending(void) {
+    int i;
+    int j;
+
+    for (i = 0; gCrush_lists[i].car_spec != NULL; i++) {
+        if (!gCrush_lists[i].car_spec->car_crush_spec->field_0x4b8 && !gCrush_lists[i].car_spec->car_crush_spec->field_0x144) {
+            for (j = 0; j < gCrush_lists[i].count; j++) {
+                if (gCrush_lists[i].items[j].field_0x40 < 0.0f) {
+                    gCrush_lists[i].items[j].field_0x40 = -gCrush_lists[i].items[j].field_0x40;
+                    if (BendCarOneForce(gCrush_lists[i].car_spec, &gCrush_lists[i].items[j])) {
+                        break;
+                    }
+                }
+            }
+        }
+        gCrush_lists[i].car_spec = NULL;
+    }
+}
 
 // FUNCTION: CARMA2_HW 0x00431590
 // FUNCTION: CARMA2_SW 0x004315c0
@@ -2646,6 +3069,10 @@ void C2_HOOK_FASTCALL SetModelForUpdate(br_model* pModel) {
     }
 }
 
+#ifdef REC2_MATCHING
+#pragma auto_inline(off)
+#endif
+
 // FUNCTION: CARMA2_HW 0x00435d40
 // FUNCTION: CARMA2_SW 0x00435d70
 // FUNCTION: CARMA2_CHEAT 0x00435f30
@@ -2664,6 +3091,10 @@ void C2_HOOK_FASTCALL RandomlyXZSplitCar(tCar_spec* pCar) {
         SplitCar(pCar, &split_info, 0);
     }
 }
+
+#ifdef REC2_MATCHING
+#pragma auto_inline(on)
+#endif
 
 // RandomlyBendCar
 
@@ -3069,7 +3500,7 @@ void C2_HOOK_FASTCALL UnBendWheels(tCar_spec* pCar, const tBend_point_context* p
     }
     SetCarSuspGiveAndHeight(pCar, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f);
     if (pContext->field_0x34->field_0x20 == pCar->car_crush_spec->bend_z_min) {
-        pCar->field_0x1260 = BrAngleToSignedDegree(pContext->field_0x34->field_0x3e) * 0.03f;
+        pCar->field_0x1260 = BrAngleToSignedDegree(pContext->field_0x34->field_0x3c[1]) * 0.03f;
     }
 }
 
@@ -3833,3 +4264,50 @@ void C2_HOOK_FASTCALL SetAllShapeStatusFlags(tCar_crush_network_shapes* pShapes)
         }
     }
 }
+
+#ifdef REC2_CHEAT
+// FUNCTION: CARMA2_CHEAT 0x00439060
+void C2_HOOK_FASTCALL TestBendCar(void) {
+    // GLOBAL: CARMA2_CHEAT 0x0068373c
+    static int index = 0;
+    br_vector3 pivot;
+
+    switch (index % 5) {
+    case 0:
+        BrVector3Set(&pivot, 0.0f, gCar_to_view->collision_info->bb1.max.v[1], gCar_to_view->car_crush_spec->bend_z_min);
+        BendCar(gCar_to_view, (br_angle)0xe002, 0, 0, &pivot, gCar_to_view->collision_info->bb1.max.v[2], 0);
+        break;
+    case 1:
+        BrVector3Set(&pivot, 0.0f, gCar_to_view->collision_info->bb1.min.v[1], gCar_to_view->car_crush_spec->bend_z_min);
+        BendCar(gCar_to_view, (br_angle)0x1ffe, 0, 0, &pivot, gCar_to_view->collision_info->bb1.max.v[2], 0);
+        break;
+    case 2:
+        BrVector3Set(&pivot, gCar_to_view->collision_info->bb1.min.v[0], 0.0f, gCar_to_view->car_crush_spec->bend_z_min);
+        BendCar(gCar_to_view, 0, (br_angle)0xe002, 0, &pivot, gCar_to_view->collision_info->bb1.max.v[2], 0);
+        break;
+    case 3:
+        BrVector3Set(&pivot, gCar_to_view->collision_info->bb1.max.v[0], 0.0f, gCar_to_view->car_crush_spec->bend_z_min);
+        BendCar(gCar_to_view, 0, (br_angle)0x1ffe, 0, &pivot, gCar_to_view->collision_info->bb1.max.v[2], 0);
+        break;
+    case 4:
+        pivot.v[0] = (gCar_to_view->collision_info->bb1.max.v[0] + gCar_to_view->collision_info->bb1.min.v[0]) * 0.5f;
+        pivot.v[1] = (gCar_to_view->collision_info->bb1.max.v[1] + gCar_to_view->collision_info->bb1.min.v[1]) * 0.5f;
+        pivot.v[2] = gCar_to_view->car_crush_spec->bend_z_max;
+        BendCar(gCar_to_view, 0, 0, (br_angle)0x1ffe, &pivot, gCar_to_view->collision_info->bb1.min.v[2], 0);
+        break;
+    }
+    index++;
+}
+
+// FUNCTION: CARMA2_CHEAT 0x00439210
+void C2_HOOK_FASTCALL FireSomeBitsOffViewedCar(void) {
+
+    FireSomeBitsOffCar(gCar_to_view);
+}
+
+// FUNCTION: CARMA2_CHEAT 0x00439710
+void C2_HOOK_FASTCALL RandomlyXZSplitViewedCar(void) {
+
+    RandomlyXZSplitCar(gCar_to_view);
+}
+#endif
