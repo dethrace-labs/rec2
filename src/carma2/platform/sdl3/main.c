@@ -24,21 +24,20 @@ int main(int argc, char *argv[]) {
     gAFE = 0;
     SetDefaultPedFolderNames();
     for (i = 1; i < argc; i++) {
-        if (SDL_strcmp(argv[i], "-NOCUTSCENE") == 0 || SDL_strcmp(argv[i], "-NOCUTSCENES") == 0) {
+        if (SDL_strcasecmp(argv[i], "-NOCUTSCENE") == 0 || SDL_strcasecmp(argv[i], "-NOCUTSCENES") == 0) {
             gNoCutscenes = 1;
-        } else if (SDL_strcmp(argv[i], "-ZOMBIE") == 0) {
+        } else if (SDL_strcasecmp(argv[i], "-ZOMBIE") == 0) {
             SetZombiePedFolderNames();
-        } else if (SDL_strcmp(argv[i], "-BLOOD") == 0) {
+        } else if (SDL_strcasecmp(argv[i], "-BLOOD") == 0) {
             SetBloodPedFolderNames();
-        } else if (SDL_strcmp(argv[i], "-ALIEN") == 0) {
+        } else if (SDL_strcasecmp(argv[i], "-ALIEN") == 0) {
             SetAlienPedFolderNames();
-        } else if (SDL_strcmp(argv[i], "-AFE") == 0) {
+        } else if (SDL_strcasecmp(argv[i], "-AFE") == 0) {
             gAFE = 1;
 //        } else if (SDL_strcmp(argv[i], "-SCALEMOUSE") == 0) {
 //            gScale_mouse = 1;
         } else {
-            dr_dprintf("Unknown argument: \"%s\"", argv[i]);
-            return 1;
+            SDL_Log("Unknown argument: \"%s\"", argv[i]);
         }
     }
     path = SDL_GetCurrentDirectory();
@@ -50,7 +49,8 @@ int main(int argc, char *argv[]) {
     }
     SDL_strlcpy(gPathNetworkIni, path, SDL_arraysize(gPathNetworkIni));
 
-    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD)) {
+    /* Audio starts in PDS3Init, so a system without a working audio backend still runs */
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "SDL_Init failed (%s)", SDL_GetError());
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "SDL_Init failed", SDL_GetError(), NULL);
         return 1;
@@ -66,6 +66,8 @@ int main(int argc, char *argv[]) {
         return 1;
     }
     gHWnd = g_SDL_Window;
+    /* Typed characters come from SDL_EVENT_TEXT_INPUT (PDGetKeyboardCharacter) */
+    SDL_StartTextInput(g_SDL_Window);
 
     const char* args[] = { "rec2", NULL };
 
