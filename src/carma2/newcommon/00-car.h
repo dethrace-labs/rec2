@@ -82,7 +82,7 @@ extern int C2_HOOK_FASTCALL IsCarInTheSea(void);
 
 extern void C2_HOOK_FASTCALL ControlOurCar(tU32 pTime_difference);
 
-// CalcEngineForce
+extern void C2_HOOK_FASTCALL CalcEngineForce(tCar_spec* pCar, br_scalar pDt);
 
 // PrepareCars
 
