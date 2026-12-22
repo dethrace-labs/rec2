@@ -3729,11 +3729,25 @@ int C2_HOOK_FASTCALL GrowATail(tPowerup* pPowerup, tCar_spec* pCar) {
     return pPowerup - gPowerup_array;
 }
 
-// STUB: CARMA2_HW 0x004e04c0
-// STUB: CARMA2_SW 0x004dc9c0
-// STUB: CARMA2_CHEAT 0x004e60a0
+// FUNCTION: CARMA2_HW 0x004e04c0
+// FUNCTION: CARMA2_SW 0x004dc9c0
+// FUNCTION: CARMA2_CHEAT 0x004e60a0
 int C2_HOOK_FASTCALL CutOffTail(tPowerup* pPowerup, tCar_spec* pCar) {
-    NOT_IMPLEMENTED();
+
+    if (gMutant_tail_state == 2) {
+        PhysicsRemoveObject(gMutant_tail_object);
+        gMutant_tail_object->physics_joint1 = NULL;
+        PHILAddActiveObject(gMutant_tail_object, NULL, NULL, NULL);
+        PHILSetObjectProperty(gMutant_tail_object, 0, 1.0);
+        PHILSetObjectProperty(gMutant_tail_object, 1, 1);
+        PHILSetObjectProperty(gMutant_tail_object, 7, 1);
+        PHILSetObjectProperty(gMutant_tail_object, 6, 1);
+        LosePowerup(&gPowerup_array[94]);
+        gMutant_tail_state = 1;
+        DRS3StartSound2(gCar_outlet, 3902, 1, 255, 255, -1, -1);
+        gMutant_tail_cut_off_time = GetTotalTime();
+    }
+    return pPowerup - gPowerup_array;
 }
 
 // FUNCTION: CARMA2_HW 0x004e06a0
