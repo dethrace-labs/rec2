@@ -891,6 +891,7 @@ tPed_remap* C2_HOOK_FASTCALL ReadRemap(const char* pFile_name) {
 
 // FUNCTION: CARMA2_HW 0x004046d0
 // FUNCTION: CARMA2_SW 0x004046d0
+// FUNCTION: CARMA2_CHEAT 0x004046d0
 void C2_HOOK_FASTCALL DisposeRemap(tPed_remap* pRemap) {
 
     C2_HOOK_STATIC_ASSERT_STRUCT_OFFSET(tPed_remap, bones, 0x2c);
@@ -905,6 +906,7 @@ void C2_HOOK_FASTCALL DisposeRemap(tPed_remap* pRemap) {
 
 // FUNCTION: CARMA2_HW 0x00404700
 // FUNCTION: CARMA2_SW 0x00404700
+// FUNCTION: CARMA2_CHEAT 0x00404700
 void C2_HOOK_FASTCALL DisposeAllLoadedRemaps(void) {
     int i;
 
