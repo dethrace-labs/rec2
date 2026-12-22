@@ -989,7 +989,7 @@ void C2_HOOK_FASTCALL APTCPreCollision(void) {
         DoNonCarStuff(gActive_non_car_list[i]);
     }
     for (i = 0; i < gNum_active_cars; i++) {
-        if (gActive_car_list[i]->field_0x4c8 != 1.0f) {
+        if (gActive_car_list[i]->field_0x4c8 != 1.0) {
             MungeCarsMass(gActive_car_list[i], gActive_car_list[i]->field_0x4c8);
         }
     }
