@@ -233,7 +233,7 @@ extern int C2_HOOK_FASTCALL BitIsInBentPartOfCar(br_actor* pActor, br_scalar pBe
 
 extern void C2_HOOK_FASTCALL MakeModelMaterialsDoubleSided(br_model* pModel);
 
-// CheckFlapAngles
+extern intptr_t C2_HOOK_CDECL CheckFlapAngles(br_actor* pActor, void* pContext);
 
 extern void C2_HOOK_FASTCALL MakeModelMaterialsSingleSided(br_model* pModel);
 
@@ -439,13 +439,13 @@ extern void C2_HOOK_FASTCALL TotallyRepairACar(tCar_spec* pCar_spec);
 
 extern void C2_HOOK_FASTCALL TotallyRepairCar(void);
 
-// AddTotalDeflectionOfModel
+extern void C2_HOOK_FASTCALL AddTotalDeflectionOfModel(br_model* pModel, float* pDeflection);
 
-// AddTotalDeflection
+extern intptr_t C2_HOOK_CDECL AddTotalDeflection(br_actor* pActor, void* pContext);
 
 // RepairModel
 
-// RepairModels
+extern intptr_t C2_HOOK_CDECL RepairModels2(br_actor* pActor, void* pContext);
 
 // UnBendModel
 
@@ -471,7 +471,7 @@ extern void C2_HOOK_FASTCALL CompletelyUnBendCar(tCar_spec* pCar_spec);
 
 // ReAttachBits
 
-// RepairObject
+extern int C2_HOOK_FASTCALL RepairObject(tPhysics_object* pObject, void* pContext);
 
 extern void C2_HOOK_FASTCALL RepairCarCollisionShapes(tCar_spec* pCar, float pStep);
 
