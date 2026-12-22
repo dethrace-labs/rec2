@@ -524,12 +524,16 @@ inline void C2_HOOK_FASTCALL KillOldestQueuedHeadup(void) {
     memcpy(&gQueued_headups[0], &gQueued_headups[1], gQueued_headup_count * sizeof(tQueued_headup));
 }
 
-// STUB: CARMA2_HW 0x004497b0
-// STUB: CARMA2_SW 0x00449900
-// STUB: CARMA2_CHEAT 0x00449cc0
+// FUNCTION: CARMA2_HW 0x004497b0
+// FUNCTION: CARMA2_SW 0x00449900
+// FUNCTION: CARMA2_CHEAT 0x00449cc0
 void C2_HOOK_FASTCALL ClearQueuedHeadups(void) {
 
-    NOT_IMPLEMENTED();
+    if (gQueued_headup_count != 0) {
+        do {
+            KillOldestQueuedHeadup();
+        } while (gQueued_headup_count != 0);
+    }
 }
 
 #ifdef REC2_MATCHING
@@ -1578,4 +1582,3 @@ void C2_HOOK_FASTCALL DrawThisCarIconNow(int pCar_index, int pX, int pY) {
         gCurrent_graf_data->car_icon_height);
 #endif
 }
-
