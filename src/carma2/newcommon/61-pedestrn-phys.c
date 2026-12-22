@@ -2030,7 +2030,12 @@ int C2_HOOK_FASTCALL DoPedAnnihilator(tCar_spec* pCar, float pRange_squared) {
 
 // ChoosePedToNapalm
 
-// DoPedNapalm
+// STUB: CARMA2_HW 0x004ce560
+// STUB: CARMA2_SW 0x004cac60
+// STUB: CARMA2_CHEAT 0x004d40f0
+int C2_HOOK_FASTCALL DoPedNapalm(tCar_spec* pCar) {
+    NOT_IMPLEMENTED();
+}
 
 inline void C2_HOOK_FASTCALL KillNapalmBolt(tNapalm_bolt* pBolt) {
     int i;

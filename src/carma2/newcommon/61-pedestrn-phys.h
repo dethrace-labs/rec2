@@ -190,7 +190,7 @@ extern int C2_HOOK_FASTCALL CBPassiveCollision(tPed_character_instance* pCharact
 
 // DoToPeds
 
-// DoPedAnnihilator
+extern int C2_HOOK_FASTCALL DoPedAnnihilator(tCar_spec* pCar, float pRange);
 
 // RepulseIt
 
@@ -202,7 +202,7 @@ extern int C2_HOOK_FASTCALL CBPassiveCollision(tPed_character_instance* pCharact
 
 // ChoosePedToNapalm
 
-// DoPedNapalm
+extern int C2_HOOK_FASTCALL DoPedNapalm(tCar_spec* pCar);
 
 extern void C2_HOOK_FASTCALL KillNapalmBolt(tNapalm_bolt* pBolt);
 
