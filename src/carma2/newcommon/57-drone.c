@@ -1858,9 +1858,28 @@ void C2_HOOK_FASTCALL DoDroneFunkyGroovyThings(tDrone_spec* pDrone) {
 
 // MyDroneHathCollideth
 
-// MyDroneHathHalteth
+// FUNCTION: CARMA2_HW 0x00452360
+// FUNCTION: CARMA2_SW 0x004520f0
+// FUNCTION: CARMA2_CHEAT 0x004528b0
+int C2_HOOK_FASTCALL MyDroneHathHalteth(tPhysics_object* pObject) {
+    tDrone_spec* drone;
 
-// MoveMyDroneBaby
+    drone = pObject->owner;
+    DoNotDprintf_drone("MyDroneHathHalteth(): PHIL called a bloody callback. Rejoice!");
+    DoDroneHaltingStuff(drone);
+    NewDroneState(pObject->owner, 4);
+    return 1;
+}
+
+// FUNCTION: CARMA2_HW 0x00452410
+// FUNCTION: CARMA2_SW 0x004521a0
+// FUNCTION: CARMA2_CHEAT 0x00452960
+void C2_HOOK_FASTCALL MoveMyDroneBaby(tPhysics_object* pObject, undefined4 pArg2) {
+    tDrone_spec* drone;
+
+    drone = pObject->owner;
+    DoNotDprintf_drone("MoveMyDroneBaby(): Drone %d, State %d", drone->id, drone->current_state);
+}
 
 // FUNCTION: CARMA2_HW 0x004525c0
 // FUNCTION: CARMA2_SW 0x00452350
@@ -2129,4 +2148,3 @@ void C2_HOOK_FASTCALL WriteOutDronePaths(void) {
 #ifdef REC2_MATCHING
 #pragma auto_inline(on)
 #endif
-
