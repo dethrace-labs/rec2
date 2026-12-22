@@ -1864,11 +1864,13 @@ void C2_HOOK_FASTCALL DoDroneFunkyGroovyThings(tDrone_spec* pDrone) {
 
 // FUNCTION: CARMA2_HW 0x004525c0
 // FUNCTION: CARMA2_SW 0x00452350
+// FUNCTION: CARMA2_CHEAT 0x00452b10
 void C2_HOOK_FASTCALL DroneLookWhereYoureGoingYouBlindCunt(void) {
 }
 
 // FUNCTION: CARMA2_HW 0x004525d0
 // FUNCTION: CARMA2_SW 0x00452360
+// FUNCTION: CARMA2_CHEAT 0x00452b20
 void C2_HOOK_FASTCALL SelectNextDrone(void) {
     char s[64];
 
@@ -1882,6 +1884,7 @@ void C2_HOOK_FASTCALL SelectNextDrone(void) {
 
 // FUNCTION: CARMA2_HW 0x00452620
 // FUNCTION: CARMA2_SW 0x004523b0
+// FUNCTION: CARMA2_CHEAT 0x00452b70
 void C2_HOOK_FASTCALL SelectPreviousDrone(void) {
     char s[64];
 
@@ -1899,11 +1902,20 @@ void C2_HOOK_FASTCALL SelectPreviousDrone(void) {
 // FUNCTION: CARMA2_SW 0x00452410
 // FUNCTION: CARMA2_CHEAT 0x00452bd0
 int C2_HOOK_FASTCALL OKToViewDrones(void) {
+#ifdef REC2_CHEAT
+    if (gCount_drones && gProgram_state.racing) {
+        return 1;
+    } else {
+        return 0;
+    }
+#else
     return 0;
+#endif
 }
 
 // FUNCTION: CARMA2_HW 0x00452690
 // FUNCTION: CARMA2_SW 0x00452420
+// FUNCTION: CARMA2_CHEAT 0x00452bf0
 br_matrix34* C2_HOOK_FASTCALL GetCurrentViewDroneMat(void) {
     return &gDrone_specs[gCurrent_selected_drone].actor->t.t.mat;
 }
