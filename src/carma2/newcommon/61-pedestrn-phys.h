@@ -194,7 +194,7 @@ extern int C2_HOOK_FASTCALL CBPassiveCollision(tPed_character_instance* pCharact
 
 // RepulseIt
 
-// DoPedestrianRepulsifictor
+extern int C2_HOOK_FASTCALL DoPedestrianRepulsifictor(tCar_spec* pCar, float pArg2, float pArg3, float pArg4, float pArg5);
 
 // CompileBurnableList
 
