@@ -286,7 +286,7 @@ extern void C2_HOOK_FASTCALL MungePedestrians(tU32 pFrame_period);
 
 // FUN_1011cb0c
 
-// PossiblePedSmear
+extern void C2_HOOK_FASTCALL PossiblePedSmear(tPedestrian* pPed);
 
 extern void C2_HOOK_FASTCALL LastChanceForPedEffects(void);
 
