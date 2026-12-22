@@ -268,6 +268,7 @@ void C2_HOOK_FASTCALL FindInverseAndWorldBox(tSpecial_volume* pSpec) {
 
 // FUNCTION: CARMA2_HW 0x004ffd80
 // FUNCTION: CARMA2_SW 0x004fb660
+// FUNCTION: CARMA2_CHEAT 0x00505a30
 void C2_HOOK_FASTCALL ReadSpecialVolumes(FILE* pF) {
     int i;
     int j;
