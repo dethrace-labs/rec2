@@ -71,6 +71,8 @@ extern void C2_HOOK_FASTCALL InitDroneCollisionObject(tDrone_spec* pDrone);
 
 extern int C2_HOOK_FASTCALL ReallyAddDroneToPHIL(tDrone_spec* pDrone);
 
+extern void C2_HOOK_FASTCALL DoDefaultDroneStateAction(tDrone_spec* pDrone);
+
 extern int C2_HOOK_FASTCALL AddDroneToPHIL(tDrone_spec* pDrone);
 
 extern void C2_HOOK_FASTCALL PreprocessDronePaths(void);
