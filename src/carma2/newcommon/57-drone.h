@@ -217,7 +217,7 @@ extern br_matrix34* C2_HOOK_FASTCALL GetCurrentViewDroneMat(void);
 
 extern br_vector3* C2_HOOK_FASTCALL GetCurrentViewDroneDirection(void);
 
-// ApplyDroneRender2
+extern void C2_HOOK_FASTCALL ApplyDroneRender2(int pDrone_id, int pRender);
 
 extern void C2_HOOK_FASTCALL ApplyDroneStraightPos2(int pDrone_id, tDrone_path_node_section* pSection, tU16 pSpeed, tU16 pDistance);
 
