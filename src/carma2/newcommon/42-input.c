@@ -36,6 +36,7 @@ int gEdge_trigger_mode;
 
 // GLOBAL: CARMA2_HW 0x00657200
 // GLOBAL: CARMA2_SW 0x00651bb8
+// GLOBAL: CARMA2_CHEAT 0x0065da90
 int gGo_ahead_keys[3] = { 51, 52, 106 };
 
 // GLOBAL: CARMA2_HW 0x0074b5c0
@@ -90,14 +91,17 @@ int gLetter_y_coords[15];
 
 // GLOBAL: CARMA2_HW 0x0068be84
 // GLOBAL: CARMA2_SW 0x00685ecc
+// GLOBAL: CARMA2_CHEAT 0x00693724
 int gThe_length;
 
 // GLOBAL: CARMA2_HW 0x0068c150
 // GLOBAL: CARMA2_SW 0x00686198
+// GLOBAL: CARMA2_CHEAT 0x006939f0
 char gCurrent_typing[110];
 
 // GLOBAL: CARMA2_HW 0x0068c1c0
 // GLOBAL: CARMA2_SW 0x00686208
+// GLOBAL: CARMA2_CHEAT 0x00693a60
 int gCurrent_position;
 
 // GLOBAL: CARMA2_HW 0x0068c1c8
@@ -308,6 +312,8 @@ void C2_HOOK_FASTCALL CyclePollKeys(void) {
 }
 
 // FUNCTION: CARMA2_HW 0x004821a0
+// FUNCTION: CARMA2_SW 0x0047f2e0
+// FUNCTION: CARMA2_CHEAT 0x004824c0
 void C2_HOOK_FASTCALL ResetPollKeys(void) {
     size_t i;
 
@@ -701,6 +707,8 @@ void C2_HOOK_FASTCALL FUN_00483e90(void) {
 #endif
 
 // FUNCTION: CARMA2_HW 0x00483fd0
+// FUNCTION: CARMA2_SW 0x00481110
+// FUNCTION: CARMA2_CHEAT 0x004842f0
 void C2_HOOK_FASTCALL BlankSlot(int pIndex, int pName_length, int pVisible_length) {
     int i;
 
@@ -753,6 +761,7 @@ int C2_HOOK_FASTCALL ChangeCharTo(int pSlot_index, int pChar_index, char pNew_ch
 
 // FUNCTION: CARMA2_HW 0x004840d0
 // FUNCTION: CARMA2_SW 0x00481210
+// FUNCTION: CARMA2_CHEAT 0x004843f0
 void C2_HOOK_FASTCALL StopTyping(int pSlot_index) {
     int i;
 
@@ -773,6 +782,8 @@ void C2_HOOK_FASTCALL RevertTyping(int pSlot_index, char* pRevert_str) {
 }
 
 // FUNCTION: CARMA2_HW 0x00484170
+// FUNCTION: CARMA2_SW 0x004812b0
+// FUNCTION: CARMA2_CHEAT 0x00484490
 void C2_HOOK_FASTCALL StartTyping(int pSlot_index, char* pText, int pVisible_length) {
 
     gThe_length = pVisible_length;
@@ -784,6 +795,7 @@ void C2_HOOK_FASTCALL StartTyping(int pSlot_index, char* pText, int pVisible_len
 
 // FUNCTION: CARMA2_HW 0x00484510
 // FUNCTION: CARMA2_SW 0x00481650
+// FUNCTION: CARMA2_CHEAT 0x00484830
 void C2_HOOK_FASTCALL SetSlotXY(int pSlot_index, int pX_coord, int pY_coord) {
     gLetter_x_coords[pSlot_index] = pX_coord;
     gLetter_y_coords[pSlot_index] = pY_coord;
@@ -791,6 +803,7 @@ void C2_HOOK_FASTCALL SetSlotXY(int pSlot_index, int pX_coord, int pY_coord) {
 
 // FUNCTION: CARMA2_HW 0x00484530
 // FUNCTION: CARMA2_SW 0x00481670
+// FUNCTION: CARMA2_CHEAT 0x00484850
 void C2_HOOK_FASTCALL GetTypedName(char* pDestn, int pMax_length) {
 
     if (strlen(gCurrent_typing) > (size_t)pMax_length) {
@@ -803,6 +816,7 @@ void C2_HOOK_FASTCALL GetTypedName(char* pDestn, int pMax_length) {
 
 // FUNCTION: CARMA2_HW 0x00484590
 // FUNCTION: CARMA2_SW 0x004816d0
+// FUNCTION: CARMA2_CHEAT 0x004848b0
 void C2_HOOK_FASTCALL KillCursor(int pSlot_index) {
     int x_coord;
     int y_coord;
