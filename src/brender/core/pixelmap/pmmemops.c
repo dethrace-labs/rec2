@@ -167,7 +167,8 @@ void C2_HOOK_CDECL pm_mem_copy_bits(void* dest, br_uint_32 qual, br_uint_32 dest
 }
 
 // FUNCTION: CARMA2_HW 0x0053e686
-// FUNCTION: CARMA2_SW 0x005399ba
+// FUNCTION: CARMA2_SW 0x00539d26
+// FUNCTION: CARMA2_CHEAT 0x00544276
 void C2_HOOK_CDECL pm_mem_fill_colour(br_uint_8 *dest, br_uint_32 qual, br_uint_32 nbpixels, br_uint_32 bpp, br_uint_32 colour) {
 
     switch (bpp) {
@@ -211,6 +212,8 @@ void C2_HOOK_CDECL pm_mem_fill_colour(br_uint_8 *dest, br_uint_32 qual, br_uint_
 }
 
 // FUNCTION: CARMA2_HW 0x0053e9f3
+// FUNCTION: CARMA2_SW 0x0053a093
+// FUNCTION: CARMA2_CHEAT 0x005445e3
 void C2_HOOK_CDECL pm_mem_fill_colour_rect(br_uint_8* dest, br_uint_32 qual, br_uint_32 width, br_uint_32 height, br_uint_32 stride, br_uint_32 bpp, br_uint_32 colour) {
     br_uint_32 x;
     br_uint_32 y;
