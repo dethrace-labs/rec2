@@ -187,7 +187,7 @@ extern void C2_HOOK_FASTCALL OiStopCheating(tOpponent_spec* pOpponent_spec);
 
 extern void C2_HOOK_FASTCALL CalcDistanceFromHome(tOpponent_spec* pOpponent_spec);
 
-// MassageOpponentPosition
+extern int C2_HOOK_FASTCALL MassageOpponentPosition(tOpponent_spec* pOpponent_spec, int pMassage_count);
 
 extern int C2_HOOK_FASTCALL RematerialiseOpponentOnThisSection(tOpponent_spec* pOpponent_spec, tS16 pSection_no, br_scalar pSpeed);
 
