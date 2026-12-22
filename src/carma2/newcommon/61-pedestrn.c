@@ -644,6 +644,13 @@ tPedForms_vtable gPed_forms_vtable = {
 // GLOBAL: CARMA2_CHEAT 0x00664e60
 int gPed_cache_sizes_2[4] = { 5, 10, 40, 75 };
 
+// GLOBAL: CARMA2_HW 0x0065e568
+// GLOBAL: CARMA2_SW 0x00658ea0
+// GLOBAL: CARMA2_CHEAT 0x00665c20
+br_matrix34 gPed_identity_matrix = {
+    { { 1.0f, 0.0f, 0.0f }, { 0.0f, 1.0f, 0.0f }, { 0.0f, 0.0f, 1.0f }, { 0.0f, 0.0f, 0.0f } }
+};
+
 // GLOBAL: CARMA2_HW 0x0065d7b8
 // GLOBAL: CARMA2_SW 0x006580f0
 // GLOBAL: CARMA2_CHEAT 0x00664e70

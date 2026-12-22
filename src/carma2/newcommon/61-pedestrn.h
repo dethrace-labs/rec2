@@ -115,6 +115,8 @@ extern br_vector3 gPed_scale;
 extern float gAverage_ped_scale;
 extern tPed_cache_006944c0 gPed_cache_006944c0[100];
 extern tPed_face_cache_0x34* gPed_face_caches[4];
+
+extern br_matrix34 gPed_identity_matrix;
 extern tFace_ref* gPed_face_cache;
 extern int gPipe_halted_ped_status;
 extern int gPed_valium_left;
