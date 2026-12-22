@@ -1058,6 +1058,8 @@ void C2_HOOK_FASTCALL MoveHeadupKeepingOffset(int pHeadup_index, int pNew_x, int
 }
 
 // FUNCTION: CARMA2_HW 0x0044a8a0
+// FUNCTION: CARMA2_SW 0x0044aa30
+// FUNCTION: CARMA2_CHEAT 0x0044adc0
 void C2_HOOK_FASTCALL MoveHeadupTo(int pHeadup_index, int pNew_x, int pNew_y) {
     tHeadup* the_headup;
 
@@ -1452,6 +1454,7 @@ void C2_HOOK_FASTCALL AwardTime5(tU32 pTime) {
 
 // FUNCTION: CARMA2_HW 0x0044ba10
 // FUNCTION: CARMA2_SW 0x0044b830
+// FUNCTION: CARMA2_CHEAT 0x0044bf60
 void C2_HOOK_FASTCALL FullScreenTimedMessage(const char* pText) {
     LoadFont(1);
     ClearEntireScreen();
