@@ -1397,4 +1397,3 @@ tFace_ref* C2_HOOK_FASTCALL CastRayDownThruFaces(br_vector3* pPosition, tFace_re
     }
     return face;
 }
-
