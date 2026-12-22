@@ -134,7 +134,7 @@ extern void C2_HOOK_FASTCALL ScarePedestrian(tPedestrian* pPed, tU32 pTime, int 
 
 // PedAnimCausesMovement
 
-// StopSmoothTurning
+extern void C2_HOOK_FASTCALL StopSmoothTurning(tPedestrian* pPed);
 
 extern void C2_HOOK_FASTCALL SetKnockedOverMove(tPedestrian* pPed, tU32 pTime);
 
