@@ -113,9 +113,13 @@ int gSpecial_server;
 char gIpx_network_numbers[16][4];
 
 // GLOBAL: CARMA2_HW 0x006ac360
+// GLOBAL: CARMA2_SW 0x006a58b0
+// GLOBAL: CARMA2_CHEAT 0x006b39f0
 char gSend_buffer[512];
 
 // GLOBAL: CARMA2_HW 0x006abf18
+// GLOBAL: CARMA2_SW 0x006a5468
+// GLOBAL: CARMA2_CHEAT 0x006b35a8
 char gReceive_buffer[512];
 
 // GLOBAL: CARMA2_HW 0x006ac35c
