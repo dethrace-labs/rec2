@@ -8,6 +8,7 @@
 
 #include "57-drone.h"
 
+#include "27-powerup.h"
 #include "00-car.h"
 
 #include "05-drmem.h"
@@ -1856,11 +1857,52 @@ void C2_HOOK_FASTCALL DoDroneFunkyGroovyThings(tDrone_spec* pDrone) {
 #pragma auto_inline(on)
 #endif
 
-// MyDroneHathCollideth
+// FUNCTION: CARMA2_HW 0x00452230
+// FUNCTION: CARMA2_SW 0x00451fc0
+// FUNCTION: CARMA2_CHEAT 0x00452780
+int C2_HOOK_FASTCALL MyDroneHathCollideth(tPhysics_object* pObject, tPhysics_object* pOther) {
+    tDrone_spec* drone;
 
-// MyDroneHathHalteth
+    DoNotDprintf_drone("MyDroneHathCollideth(): PHIL called a bloody callback. Rejoice!");
+    drone = pObject->owner;
+    pObject->disable_move_rotate = 0;
+    pObject->field_0xed = 1;
+    pObject->field_0x1a0 = 0x200000;
+    BrVector3Copy(&pObject->v, &drone->field_0x18);
+    PHILMakeObjectActive(pObject, NULL, NULL, 1);
+    PHILSetObjectProperty(pObject, 3, 0);
+    if ((pOther != NULL && pOther->owner != NULL && pOther->flags_0x238 == 1)
+            || (pOther->flags_0x238 == 0x20 && (gMutant_tail_state == 2 || GetTotalTime() - gMutant_tail_cut_off_time < 7500))) {
+        ((tDrone_spec*)pObject->owner)->field_0x5d4 = pOther->owner;
+    } else if (pOther != NULL && pOther->flags_0x238 == 0x40) {
+        ((tDrone_spec*)pObject->owner)->field_0x5d4 = ((tNon_car_spec*)pOther->owner)->field_0x30;
+    }
+    NewDroneState(pObject->owner, 3);
+    return 0;
+}
 
-// MoveMyDroneBaby
+// FUNCTION: CARMA2_HW 0x00452360
+// FUNCTION: CARMA2_SW 0x004520f0
+// FUNCTION: CARMA2_CHEAT 0x004528b0
+int C2_HOOK_FASTCALL MyDroneHathHalteth(tPhysics_object* pObject) {
+    tDrone_spec* drone;
+
+    drone = pObject->owner;
+    DoNotDprintf_drone("MyDroneHathHalteth(): PHIL called a bloody callback. Rejoice!");
+    DoDroneHaltingStuff(drone);
+    NewDroneState(pObject->owner, 4);
+    return 1;
+}
+
+// FUNCTION: CARMA2_HW 0x00452410
+// FUNCTION: CARMA2_SW 0x004521a0
+// FUNCTION: CARMA2_CHEAT 0x00452960
+void C2_HOOK_FASTCALL MoveMyDroneBaby(tPhysics_object* pObject, undefined4 pArg2) {
+    tDrone_spec* drone;
+
+    drone = pObject->owner;
+    DoNotDprintf_drone("MoveMyDroneBaby(): Drone %d, State %d", drone->id, drone->current_state);
+}
 
 // FUNCTION: CARMA2_HW 0x004525c0
 // FUNCTION: CARMA2_SW 0x00452350
@@ -2129,4 +2171,3 @@ void C2_HOOK_FASTCALL WriteOutDronePaths(void) {
 #ifdef REC2_MATCHING
 #pragma auto_inline(on)
 #endif
-
