@@ -59,7 +59,7 @@ extern void C2_HOOK_FASTCALL PollActionReplayControls(tU32* pFrame_period, tU32*
 
 extern void C2_HOOK_FASTCALL CheckReplayTurnOn(void);
 
-// InitializeActionReplayPix
+extern void C2_HOOK_FASTCALL InitializeActionReplayPix(void);
 
 extern void C2_HOOK_FASTCALL FreeActionReplayPix(void);
 
