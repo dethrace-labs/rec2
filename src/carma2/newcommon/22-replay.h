@@ -73,7 +73,7 @@ extern void C2_HOOK_FASTCALL AfterActionReplay(void);
 
 extern void C2_HOOK_FASTCALL ToggleReplay(tU32* pFrame_period, tU32* pFrame_period_2);
 
-// DisplayMovieStatusPanel
+extern void C2_HOOK_FASTCALL DisplayMovieStatusPanel(int pCam_text_shown);
 
 extern void C2_HOOK_FASTCALL ApplyTime(tU32 pTime);
 
