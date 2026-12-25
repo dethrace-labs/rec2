@@ -11,6 +11,8 @@
 #include "core/fw/diag.h"
 #include "core/v1db/sys_conf.h"
 
+#include "platform_file.h"
+
 #include <stdio.h>
 #include "c2_string.h"
 
@@ -59,7 +61,7 @@ void* C2_HOOK_CDECL BrStdioOpenRead(const char* name, br_size_t n_magics, br_mod
 
     open_mode = BR_FS_MODE_BINARY;
     strncpy(path, name, sizeof(path) - 1);
-    fh = fopen(path, "rb");
+    fh = PDFileOpen(path, "rb");
     if (fh == NULL) {
         if (strchr(name, ':') != NULL || strchr(name, '/') != NULL || strchr(name, '\\') != NULL) {
             return NULL;
@@ -80,7 +82,7 @@ void* C2_HOOK_CDECL BrStdioOpenRead(const char* name, br_size_t n_magics, br_mod
                 *path_ptr++ = '/';
             }
             strcpy(path_ptr, name);
-            fh = fopen(path, "rb");
+            fh = PDFileOpen(path, "rb");
             if (fh != NULL) {
                 break;
             }
@@ -108,10 +110,10 @@ void* C2_HOOK_CDECL BrStdioOpenRead(const char* name, br_size_t n_magics, br_mod
     fclose(fh);
     switch (open_mode) {
     case BR_FS_MODE_TEXT:
-        fh = fopen(path, "r");
+        fh = PDFileOpen(path, "r");
         break;
     case BR_FS_MODE_BINARY:
-        fh = fopen(path, "rb");
+        fh = PDFileOpen(path, "rb");
         break;
     case BR_FS_MODE_UNKNOWN:
         fh = NULL;
@@ -128,7 +130,7 @@ void* C2_HOOK_CDECL BrStdioOpenRead(const char* name, br_size_t n_magics, br_mod
 void* C2_HOOK_CDECL BrStdioOpenWrite(const char* name, int mode) {
     FILE* fh;
 
-    fh = fopen(name, mode == BR_FS_MODE_TEXT ? "w" : "wb");
+    fh = PDFileOpen(name, mode == BR_FS_MODE_TEXT ? "w" : "wb");
 
     return fh;
 }
