@@ -1578,4 +1578,3 @@ void C2_HOOK_FASTCALL DrawThisCarIconNow(int pCar_index, int pX, int pY) {
         gCurrent_graf_data->car_icon_height);
 #endif
 }
-
