@@ -89,10 +89,20 @@ ImageSequence gQuicktime_image_sequence;
 // GLOBAL: CARMA2_CHEAT 0x006a8674
 Media gQuicktime_media;
 
+// GLOBAL: CARMA2_HW 0x006a0b08
+// GLOBAL: CARMA2_SW 0x0069ab60
+// GLOBAL: CARMA2_CHEAT 0x006a8680
+FSSpec gQt_file_spec;
+
 // GLOBAL: CARMA2_HW 0x006a0c10
 // GLOBAL: CARMA2_SW 0x0069ac68
 // GLOBAL: CARMA2_CHEAT 0x006a8788
 Track gQuicktime_track;
+
+// GLOBAL: CARMA2_HW 0x006a0c18
+// GLOBAL: CARMA2_SW 0x0069ac70
+// GLOBAL: CARMA2_CHEAT 0x006a8790
+struct Rect gQuicktime_rect;
 
 // GLOBAL: CARMA2_HW 0x006a0c2c
 // GLOBAL: CARMA2_SW 0x0069ac84
@@ -146,7 +156,24 @@ void C2_HOOK_FASTCALL WriteBannerFrame(void) {
 
 // GetCompressorTypeFromOptions
 
-// InitMovie
+// FUNCTION: CARMA2_HW 0x004e0f20
+// FUNCTION: CARMA2_SW 0x004dd240
+// FUNCTION: CARMA2_CHEAT 0x004e6ae0
+OSErr C2_HOOK_FASTCALL InitMovie(void) {
+    OSErr err;
+
+    gQuicktime_rect.top = 0;
+    gQuicktime_rect.left = 0;
+    gQuicktime_rect.right = GetMovieWidth();
+    gQuicktime_rect.bottom = GetMovieHeight();
+    err = CreateMovieFile(&gQt_file_spec, sigMoviePlayer, smCurrentScript, createMovieFileDeleteCurFile, &gQuicktime_movie_file, &gQuicktime_movie);
+    if (err != noErr) {
+        PathCat(gQuick_time_temp_path, gApplication_path, "QTTMP");
+        PathCat(gQuick_time_movie_path_stub, gApplication_path, "MOVIE");
+        err = CreateMovieFile(&gQt_file_spec, sigMoviePlayer, smCurrentScript, createMovieFileDeleteCurFile, &gQuicktime_movie_file, &gQuicktime_movie);
+    }
+    return err;
+}
 
 // CreateMovie
 
