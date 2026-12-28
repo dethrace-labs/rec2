@@ -199,6 +199,11 @@ int gCount_track_smashable_environment_specs_2 = 0;
 // GLOBAL: CARMA2_CHEAT 0x006afe04
 int gCount_queued_smashes = 0;
 
+// GLOBAL: CARMA2_HW 0x006a82a4
+// GLOBAL: CARMA2_SW 0x006a2304
+// GLOBAL: CARMA2_CHEAT 0x006afe1c
+tU32 gLast_munge_smash_edge_triggers;
+
 // GLOBAL: CARMA2_HW 0x006a8294
 // GLOBAL: CARMA2_SW 0x006a22f4
 // GLOBAL: CARMA2_CHEAT 0x006afe0c
@@ -3814,11 +3819,25 @@ void C2_HOOK_FASTCALL DoQueuedNetSmashes(void) {
 
 // ReceivedSmashShraps
 
-// STUB: CARMA2_HW 0x004f64d0
-// STUB: CARMA2_SW 0x004f2130
-// STUB: CARMA2_CHEAT 0x004fc170
+// FUNCTION: CARMA2_HW 0x004f64d0
+// FUNCTION: CARMA2_SW 0x004f2130
+// FUNCTION: CARMA2_CHEAT 0x004fc170
 void C2_HOOK_FASTCALL MungeSmashEdgeTriggers(tU32 pTime) {
+    int i;
+    tSmashable_item_spec* item;
 
-    NOT_IMPLEMENTED();
+    if (gLast_munge_smash_edge_triggers != gPHIL_last_physics_tick) {
+        i = 0;
+        if (i < gCount_track_smashable_environment_specs) {
+            item = gTrack_smashable_environment_specs;
+            do {
+                if (item->field_0x10 != 0 && item->field_0x10 != pTime) {
+                    item->field_0x10 = 0;
+                }
+                i++;
+                item++;
+            } while (i < gCount_track_smashable_environment_specs);
+        }
+    }
+    gLast_munge_smash_edge_triggers = gPHIL_last_physics_tick;
 }
-
