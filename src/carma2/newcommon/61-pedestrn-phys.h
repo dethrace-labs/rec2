@@ -196,7 +196,7 @@ extern int C2_HOOK_FASTCALL MungeProxRay(tPedestrian* pPed, tPhysics_object* pOb
 
 // RepulseIt
 
-// DoPedestrianRepulsifictor
+extern int C2_HOOK_FASTCALL DoPedestrianRepulsifictor(tCar_spec* pCar, float pArg2, float pArg3, float pArg4, float pArg5);
 
 // CompileBurnableList
 
