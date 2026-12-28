@@ -192,7 +192,7 @@ extern int C2_HOOK_FASTCALL MungeProxRay(tPedestrian* pPed, tPhysics_object* pOb
 
 // DoToPeds
 
-// DoPedAnnihilator
+extern int C2_HOOK_FASTCALL DoPedAnnihilator(tCar_spec* pCar, float pRange);
 
 // RepulseIt
 
@@ -204,7 +204,7 @@ extern int C2_HOOK_FASTCALL MungeProxRay(tPedestrian* pPed, tPhysics_object* pOb
 
 // ChoosePedToNapalm
 
-// DoPedNapalm
+extern int C2_HOOK_FASTCALL DoPedNapalm(tCar_spec* pCar);
 
 extern void C2_HOOK_FASTCALL KillNapalmBolt(tNapalm_bolt* pBolt);
 
